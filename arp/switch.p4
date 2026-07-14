@@ -1,14 +1,6 @@
 #include <core.p4>
 #include <v1model.p4>
 
-// Extend an L2 switch with ARP resolution support.
-//
-// Design:
-//   - dmac table:      ethernet.dstAddr -> forward out a given port (plain L2 fwd)
-//   - arp_table:       arp.dstIP (the address being resolved) -> that host's MAC
-//                       Used to turn an ARP request into an ARP reply in the
-//                       data plane and send it back out the ingress port.
-
 const bit<16> ETH_TYPE_ARP = 0x0806;
 const bit<16> ARP_REQUEST = 1;
 const bit<16> ARP_REPLY   = 2;
@@ -77,9 +69,6 @@ control ingress(inout headers_t hdr,
     default_action = drop();
   }
 
-  // Rewrite the ARP request currently in hdr into an ARP reply claiming
-  // target_mac as the owner of the requested IP, and send it back out
-  // the port the request arrived on.
   action send_arp_reply(bit<48> target_mac) {
     bit<48> requester_mac = hdr.arp.srcMac;
     bit<32> requester_ip  = hdr.arp.srcIP;

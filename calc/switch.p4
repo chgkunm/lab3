@@ -207,43 +207,18 @@ control ingress(inout headers_t hdr, inout metadata_t meta,
                 inout standard_metadata_t std) {
     calculator() calc;
 
-    // Plain L2 forwarding for anything that isn't a calculator packet,
-    // so the switch still behaves as a normal switch for other traffic
-    // (e.g. ARP, ICMP between hosts).
-    register<bit<16>>(1) flood_mgid;
-
-    action drop() { mark_to_drop(std); }
-    action flood() { flood_mgid.read(std.mcast_grp, 0); }
-    action forward(bit<9> port) { std.egress_spec = port; }
-
-    table dmac {
-        key            = { hdr.eth.dstAddr : exact; }
-        actions        = { forward; flood; drop; }
-        size           = 4096;
-        default_action = flood();
-    }
-
     apply {
         if (hdr.calc.isValid()) {
             calc.apply(hdr, meta, std);
         } else {
-            dmac.apply();
+            // normal forwarding for non-calc packets
         }
     }
 }
 
 control egress(inout headers_t hdr, inout metadata_t meta,
                inout standard_metadata_t std) {
-  const bit<32> PKT_INSTANCE_TYPE_REPLICATION = 5;
-
-  apply {
-    // Drop the flooded copy that would loop back out the ingress port
-    // (same trick as the l2 reference switch).
-    if (std.instance_type == PKT_INSTANCE_TYPE_REPLICATION &&
-        std.egress_port == std.ingress_port) {
-      mark_to_drop(std);
-    }
-  }
+  apply { }
 }
 
 control deparse(packet_out pkt, in headers_t hdr) {
@@ -251,6 +226,10 @@ control deparse(packet_out pkt, in headers_t hdr) {
     pkt.emit(hdr.eth);    
     pkt.emit(hdr.calc);
   }
+}
+
+control no_checksum(inout headers_t hdr, inout metadata_t meta) {
+  apply { }
 }
 
 control no_checksum(inout headers_t hdr, inout metadata_t meta) { apply {  } }
